@@ -274,12 +274,13 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v7";
+    count + (count === 1 ? " transaction" : " transactions") + " · v8";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
 
   renderGrabWallet();
+  renderCharts(thisMonth);
   renderCardSpending(thisMonth);
   renderCategorySpending(thisMonth);
 }
@@ -322,6 +323,102 @@ function renderGrabWallet() {
     row("Latest top-up", latestText) +
     row("Used since top-up", formatMoney(cents(usedSince) / 100)) +
     row("Estimated balance", formatMoney((cents(topUps) - cents(uses)) / 100));
+}
+
+function getCard(id) {
+  let box = document.getElementById(id);
+
+  if (!box) {
+    box = document.createElement("div");
+    box.id = id;
+    box.className = "card";
+    document.getElementById("cardSpendingList").closest(".card").before(box);
+  }
+
+  return box;
+}
+
+// One chart row: a label, an amount and a bar sized against the biggest value.
+function barRow(label, value, biggest, note) {
+  const width = biggest > 0 ? (value / biggest) * 100 : 0;
+
+  return `
+    <div style="margin-bottom: 14px;">
+      <div style="display: flex; justify-content: space-between; gap: 12px;">
+        <span>${label}</span><strong>${formatMoney(value)}</strong>
+      </div>
+      <div style="background: #eee9ff; border-radius: 8px; height: 10px; margin-top: 6px;">
+        <div style="background: #5146e8; border-radius: 8px; height: 10px; width: ${width}%;"></div>
+      </div>
+      ${note ? `<p class="help-text" style="margin: 4px 0 0;">${note}</p>` : ""}
+    </div>
+  `;
+}
+
+// Adds up what was bought per category. Top-ups only move money, so skip them.
+function byCategory(list) {
+  const totals = {};
+
+  list
+    .filter((e) => e.category !== "Grab Pay Topup")
+    .forEach((e) => {
+      totals[e.category] = (totals[e.category] || 0) + Number(e.amount);
+    });
+
+  return Object.entries(totals).sort((a, b) => b[1] - a[1]);
+}
+
+function renderCharts(thisMonth) {
+  const top = byCategory(thisMonth);
+
+  getCard("topSpendingCard").innerHTML =
+    "<h2>What You Buy Most</h2>" +
+    (top.length
+      ? top.map(([name, value]) => barRow(name, value, top[0][1])).join("")
+      : `<p class="help-text">No purchases this month yet.</p>`) +
+    `<p class="help-text">This month. Includes Grab purchases, not top-ups.</p>`;
+
+  const now = new Date();
+  const months = [];
+
+  for (let back = 0; back < 12; back++) {
+    const start = new Date(now.getFullYear(), now.getMonth() - back, 1);
+    const list = expenses.filter((e) => {
+      const date = new Date(e.date);
+      return date.getMonth() === start.getMonth() &&
+        date.getFullYear() === start.getFullYear();
+    });
+    const total = list
+      .filter((e) => !String(e.payment).toLowerCase().includes("grab"))
+      .reduce((sum, e) => sum + Number(e.amount), 0);
+
+    months.push({
+      name: start.toLocaleDateString("en-SG", { month: "short", year: "numeric" }),
+      total,
+      count: list.length,
+      top: byCategory(list)[0]
+    });
+  }
+
+  // Drop the empty months from before the first record.
+  while (months.length > 1 && months[months.length - 1].count === 0) {
+    months.pop();
+  }
+
+  const biggest = Math.max(...months.map((m) => m.total));
+  const average = months.reduce((sum, m) => sum + m.total, 0) / months.length;
+
+  getCard("monthlyCard").innerHTML =
+    "<h2>Monthly Spending</h2>" +
+    months
+      .map((m) =>
+        barRow(m.name, m.total, biggest,
+          m.count + (m.count === 1 ? " record" : " records") +
+          (m.top ? " · most bought: " + m.top[0] : ""))
+      )
+      .join("") +
+    `<div class="summary-row"><span>Monthly average</span><strong>${formatMoney(average)}</strong></div>` +
+    `<p class="help-text">Last 12 months at most. This month is still in progress.</p>`;
 }
 
 function renderCardSpending(thisMonth) {
