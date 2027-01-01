@@ -274,7 +274,7 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v8";
+    count + (count === 1 ? " transaction" : " transactions") + " · v9";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
@@ -283,6 +283,31 @@ function renderOverview() {
   renderCharts(thisMonth);
   renderCardSpending(thisMonth);
   renderCategorySpending(thisMonth);
+}
+
+// The starting money is kept as a correction, so it never counts as spending.
+function getGrabFix() {
+  return JSON.parse(localStorage.getItem("recordSpendingGrabFix")) || { cents: 0, date: "" };
+}
+
+function setGrabBalance(recordedCents) {
+  const answer = prompt("What balance does the Grab app show now? (SGD)");
+  if (answer === null) return;
+
+  const text = answer.trim();
+  const value = Number(text);
+
+  if (text === "" || !Number.isFinite(value) || value < 0) {
+    alert("Enter a number, like 25.50.");
+    return;
+  }
+
+  localStorage.setItem("recordSpendingGrabFix", JSON.stringify({
+    cents: Math.round(value * 100) - recordedCents,
+    date: new Date().toISOString()
+  }));
+
+  renderAll();
 }
 
 function renderGrabWallet() {
@@ -318,11 +343,17 @@ function renderGrabWallet() {
   const row = (label, value) =>
     `<div class="summary-row"><span>${label}</span><strong>${value}</strong></div>`;
 
+  const fix = getGrabFix();
+
   box.innerHTML =
     "<h2>Grab Wallet</h2>" +
     row("Latest top-up", latestText) +
     row("Used since top-up", formatMoney(cents(usedSince) / 100)) +
-    row("Estimated balance", formatMoney((cents(topUps) - cents(uses)) / 100));
+    row("Estimated balance", formatMoney((cents(topUps) - cents(uses) + fix.cents) / 100)) +
+    (fix.date
+      ? `<p class="help-text">Balance last set on ${new Date(fix.date).toLocaleDateString("en-SG", { day: "numeric", month: "short", year: "numeric" })}.</p>`
+      : "") +
+    `<button class="settings-button" style="text-align: center;" onclick="setGrabBalance(${cents(topUps) - cents(uses)})">Set balance</button>`;
 }
 
 function getCard(id) {
@@ -810,7 +841,8 @@ function exportFullBackup() {
     appName: "Record Spending Web",
     version: "1.2",
     exportedAt: new Date().toISOString(),
-    records: expenses
+    records: expenses,
+    grabFix: getGrabFix()
   };
 
   const json = JSON.stringify(backup, null, 2);
@@ -859,6 +891,9 @@ function importFullBackup() {
 
       expenses = backup.records;
       saveToStorage();
+      if (backup.grabFix) {
+        localStorage.setItem("recordSpendingGrabFix", JSON.stringify(backup.grabFix));
+      }
       renderAll();
 
       alert("Full backup imported successfully.");
