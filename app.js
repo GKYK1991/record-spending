@@ -191,7 +191,7 @@ function renderOverview() {
 
   // GrabPay payments are left out: that money was counted at top-up.
   const total = thisMonth
-    .filter((expense) => expense.payment !== "GrabPay")
+    .filter((expense) => !String(expense.payment).toLowerCase().includes("grab"))
     .reduce((sum, expense) => sum + Number(expense.amount), 0);
   const count = thisMonth.length;
   const day = now.getDate();
@@ -199,7 +199,7 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions");
+    count + (count === 1 ? " transaction" : " transactions") + " · v3";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
