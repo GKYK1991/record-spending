@@ -189,7 +189,10 @@ function renderOverview() {
     return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
   });
 
-  const total = thisMonth.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  // GrabPay payments are left out: that money was counted at top-up.
+  const total = thisMonth
+    .filter((expense) => expense.payment !== "GrabPay")
+    .reduce((sum, expense) => sum + Number(expense.amount), 0);
   const count = thisMonth.length;
   const day = now.getDate();
   const average = day > 0 ? total / day : 0;
@@ -206,7 +209,7 @@ function renderOverview() {
 }
 
 function renderCardSpending(thisMonth) {
-  const cards = ["Citi", "TRUST", "POSB", "UOB", "Bank Of China(BOC)"];
+  const cards = ["Citi", "TRUST", "POSB", "UOB", "Bank of China"];
   const container = document.getElementById("cardSpendingList");
 
   container.innerHTML = "";
