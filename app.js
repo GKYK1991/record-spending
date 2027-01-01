@@ -13,7 +13,13 @@ const typeOptions = {
   "Other": ["Others"]
 };
 
+let editingId = null;
+
 function showPage(page) {
+  if (page !== "add" && editingId !== null) {
+    cancelEdit();
+  }
+
   const pages = ["overview", "add", "activity", "settings"];
 
   pages.forEach((item) => {
@@ -31,7 +37,8 @@ function showPage(page) {
     settings: "Settings"
   };
 
-  document.getElementById("pageTitle").textContent = titleMap[page];
+  document.getElementById("pageTitle").textContent =
+    page === "add" && editingId !== null ? "Edit Spending" : titleMap[page];
 
   renderAll();
 }
@@ -91,6 +98,62 @@ function previewSelectedPhoto() {
   reader.readAsDataURL(file);
 }
 
+function setSelect(id, value) {
+  const select = document.getElementById(id);
+
+  if (![...select.options].some((option) => option.value === value)) {
+    select.add(new Option(value, value));
+  }
+
+  select.value = value;
+}
+
+function editExpense(id) {
+  const expense = expenses.find((item) => item.id === id);
+  if (!expense) return;
+
+  editingId = id;
+
+  document.getElementById("amountInput").value = expense.amount;
+  document.getElementById("merchantInput").value =
+    expense.merchant === expense.category ? "" : expense.merchant;
+  setSelect("categoryInput", expense.category);
+  updateTypeOptions();
+  setSelect("typeInput", expense.type);
+  setSelect("paymentInput", expense.payment);
+
+  const saved = new Date(expense.date);
+  document.getElementById("dateInput").value = new Date(
+    saved.getTime() - saved.getTimezoneOffset() * 60000
+  ).toISOString().slice(0, 16);
+
+  document.getElementById("remarksInput").value = expense.remarks || "";
+
+  const preview = document.getElementById("photoPreview");
+  document.getElementById("photoInput").value = "";
+  preview.src = expense.photo || "";
+  preview.style.display = expense.photo ? "block" : "none";
+
+  document.querySelector("#addPage .primary-button").textContent = "Update Spending";
+  showPage("add");
+}
+
+function clearForm() {
+  document.getElementById("amountInput").value = "";
+  document.getElementById("merchantInput").value = "";
+  document.getElementById("remarksInput").value = "";
+  document.getElementById("photoInput").value = "";
+  document.getElementById("photoPreview").style.display = "none";
+  document.getElementById("photoPreview").src = "";
+  setDefaultDateTime();
+}
+
+function cancelEdit() {
+  editingId = null;
+  document.querySelector("#addPage .primary-button").textContent = "Save Spending";
+  clearForm();
+}
+
 async function saveSpending() {
   const amount = Number(document.getElementById("amountInput").value);
   const merchant = document.getElementById("merchantInput").value.trim();
@@ -112,8 +175,10 @@ async function saveSpending() {
     photo = await resizePhoto(photoFile);
   }
 
+  const old = expenses.find((item) => item.id === editingId);
+
   const expense = {
-    id: Date.now(),
+    id: old ? old.id : Date.now(),
     amount,
     merchant: merchant || category,
     category,
@@ -121,22 +186,27 @@ async function saveSpending() {
     payment,
     date: date || new Date().toISOString(),
     remarks,
-    photo
+    photo: photo || (old ? old.photo : "")
   };
 
-  expenses.unshift(expense);
-  saveToStorage();
+  const before = expenses;
 
-  document.getElementById("amountInput").value = "";
-  document.getElementById("merchantInput").value = "";
-  document.getElementById("remarksInput").value = "";
-  document.getElementById("photoInput").value = "";
-  document.getElementById("photoPreview").style.display = "none";
-  document.getElementById("photoPreview").src = "";
+  expenses = old
+    ? expenses.map((item) => (item.id === old.id ? expense : item))
+    : [expense, ...expenses];
 
-  setDefaultDateTime();
+  try {
+    saveToStorage();
+  } catch (error) {
+    expenses = before;
+    alert("Not saved. Storage is full. Try without a photo.");
+    return;
+  }
 
-  alert("Spending saved.");
+  const message = old ? "Spending updated." : "Spending saved.";
+
+  cancelEdit();
+  alert(message);
   showPage("activity");
 }
 
@@ -199,7 +269,7 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v3";
+    count + (count === 1 ? " transaction" : " transactions") + " · v4";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
@@ -302,6 +372,10 @@ function renderActivity() {
             `
             : ""
         }
+
+        <button class="settings-button" style="text-align: center;" onclick="editExpense(${expense.id})">
+          Edit
+        </button>
 
         <button class="delete-button" onclick="deleteExpense(${expense.id})">
           Delete
