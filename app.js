@@ -3,7 +3,12 @@ let expenses = JSON.parse(localStorage.getItem("recordSpendingExpenses")) || [];
 const typeOptions = {
   "Food": ["Breakfast", "Lunch", "Dinner", "Drinks", "Snacks"],
   "Transport": ["Train", "Bus", "Car"],
-  "Shopping": ["Groceries", "Baby Items", "Household", "Personal Care", "Others"],
+  "Shopping": [
+    "Groceries", "Baby Items", "Household", "Personal Care",
+    "Taobao", "Ping Duo Duo", "Amazon", "Shopee", "Lazada", "Klook",
+    "Aliexpress", "Ezbuy", "Carousell", "Zalora", "Temu", "Shein",
+    "Others"
+  ],
   "Child Expenses": ["Medical", "Items"],
   "Medical": ["GP (General Practitioner)", "Specialist", "Chinese Physician"],
   "Grab Pay Topup": ["Wallet Top Up", "Others"],
@@ -269,7 +274,7 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v6";
+    count + (count === 1 ? " transaction" : " transactions") + " · v7";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
