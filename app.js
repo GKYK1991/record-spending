@@ -274,13 +274,14 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v10";
+    count + (count === 1 ? " transaction" : " transactions") + " · v11";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
 
   renderGrabWallet();
   renderCharts(thisMonth);
+  renderDaily();
   renderCardSpending(thisMonth);
   renderCategorySpending(thisMonth);
 }
@@ -450,6 +451,57 @@ function renderCharts(thisMonth) {
       .join("") +
     `<div class="summary-row"><span>Monthly average</span><strong>${formatMoney(average)}</strong></div>` +
     `<p class="help-text">Last 12 months at most. This month is still in progress.</p>`;
+}
+
+function renderDaily() {
+  const now = new Date();
+  const days = [];
+
+  for (let back = 29; back >= 0; back--) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+    const total = expenses
+      .filter((e) => new Date(e.date).toDateString() === day.toDateString())
+      .filter((e) => !String(e.payment).toLowerCase().includes("grab"))
+      .reduce((sum, e) => sum + Number(e.amount), 0);
+
+    days.push({
+      name: day.toLocaleDateString("en-SG", { day: "numeric", month: "short" }),
+      total
+    });
+  }
+
+  const biggest = Math.max(...days.map((d) => d.total));
+  const sum = days.reduce((s, d) => s + d.total, 0);
+
+  const columns = days
+    .map((d) => {
+      const height = biggest > 0 ? (d.total / biggest) * 100 : 0;
+      const label = `${d.name}: ${formatMoney(d.total)}`;
+
+      return `
+        <button type="button" aria-label="${label}"
+          onclick="document.getElementById('dayPicked').textContent = '${label}'"
+          style="flex: 1; height: 100%; border: 0; padding: 0; background: transparent; display: flex; align-items: flex-end;">
+          <span style="width: 100%; height: ${height}%; min-height: 2px; border-radius: 3px; background: #5146e8;"></span>
+        </button>
+      `;
+    })
+    .join("");
+
+  const spentDays = days
+    .filter((d) => d.total > 0)
+    .reverse()
+    .map((d) => `<div class="summary-row"><span>${d.name}</span><strong>${formatMoney(d.total)}</strong></div>`)
+    .join("");
+
+  getCard("dailyCard").innerHTML =
+    "<h2>Daily Spending</h2>" +
+    `<p class="help-text">Last 30 days. Tap a bar to see that day.</p>` +
+    `<div style="display: flex; gap: 2px; height: 120px;">${columns}</div>` +
+    `<div class="help-text" style="display: flex; justify-content: space-between;"><span>${days[0].name}</span><span>Today</span></div>` +
+    `<p id="dayPicked" style="font-weight: 700; text-align: center;">${days[29].name}: ${formatMoney(days[29].total)}</p>` +
+    `<div class="summary-row"><span>Average per day</span><strong>${formatMoney(sum / 30)}</strong></div>` +
+    spentDays;
 }
 
 function renderCardSpending(thisMonth) {
