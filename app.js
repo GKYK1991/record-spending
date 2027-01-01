@@ -209,7 +209,7 @@ function renderOverview() {
 }
 
 function renderCardSpending(thisMonth) {
-  const cards = ["Citi", "TRUST", "POSB", "UOB", "Bank of China"];
+  const cards = ["Citi", "TRUST", "POSB", "UOB", "Bank Of China(BOC)"];
   const container = document.getElementById("cardSpendingList");
 
   container.innerHTML = "";
