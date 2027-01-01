@@ -274,7 +274,7 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v9";
+    count + (count === 1 ? " transaction" : " transactions") + " · v10";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
@@ -540,8 +540,25 @@ function renderActivity() {
     return;
   }
 
+  // Newest date first, whatever order the records were entered in.
+  matches.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  let lastDay = "";
+
   matches.forEach((expense) => {
     const date = new Date(expense.date);
+    const day = date.toLocaleDateString("en-SG", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
+
+    if (day !== lastDay) {
+      container.innerHTML += `<h2 style="margin: 8px 4px 12px; font-size: 18px;">${day}</h2>`;
+      lastDay = day;
+    }
+
     const dateText = date.toLocaleString("en-SG", {
       day: "numeric",
       month: "short",
