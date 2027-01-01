@@ -269,13 +269,54 @@ function renderOverview() {
 
   document.getElementById("monthTotal").textContent = formatMoney(total);
   document.getElementById("transactionCount").textContent =
-    count + (count === 1 ? " transaction" : " transactions") + " · v4";
+    count + (count === 1 ? " transaction" : " transactions") + " · v6";
   document.getElementById("miniTransactionCount").textContent = count;
   document.getElementById("dailyAverage").textContent = formatMoney(average);
   document.getElementById("totalRecords").textContent = expenses.length;
 
+  renderGrabWallet();
   renderCardSpending(thisMonth);
   renderCategorySpending(thisMonth);
+}
+
+function renderGrabWallet() {
+  let box = document.getElementById("grabWalletCard");
+
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "grabWalletCard";
+    box.className = "card";
+    document.getElementById("cardSpendingList").closest(".card").before(box);
+  }
+
+  const isUse = (e) => String(e.payment).toLowerCase().includes("grab");
+  const topUps = expenses
+    .filter((e) => e.category === "Grab Pay Topup" && !isUse(e))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+  const uses = expenses.filter(isUse);
+
+  // Add in cents so the balance doesn't pick up rounding errors.
+  const cents = (list) =>
+    list.reduce((sum, e) => sum + Math.round(Number(e.amount) * 100), 0);
+
+  const latest = topUps[0];
+  const usedSince = latest
+    ? uses.filter((e) => new Date(e.date) >= new Date(latest.date))
+    : uses;
+
+  const latestText = latest
+    ? formatMoney(latest.amount) + " (" +
+      new Date(latest.date).toLocaleDateString("en-SG", { day: "numeric", month: "short" }) + ")"
+    : "None yet";
+
+  const row = (label, value) =>
+    `<div class="summary-row"><span>${label}</span><strong>${value}</strong></div>`;
+
+  box.innerHTML =
+    "<h2>Grab Wallet</h2>" +
+    row("Latest top-up", latestText) +
+    row("Used since top-up", formatMoney(cents(usedSince) / 100)) +
+    row("Estimated balance", formatMoney((cents(topUps) - cents(uses)) / 100));
 }
 
 function renderCardSpending(thisMonth) {
@@ -340,7 +381,33 @@ function renderActivity() {
     return;
   }
 
-  expenses.forEach((expense) => {
+  const searchBox = document.getElementById("searchInput");
+  const words = (searchBox ? searchBox.value : "").toLowerCase().split(/\s+/).filter(Boolean);
+
+  const matches = expenses.filter((expense) => {
+    const text = [
+      expense.merchant,
+      expense.category,
+      expense.type,
+      expense.payment,
+      expense.remarks,
+      Number(expense.amount).toFixed(2),
+      new Date(expense.date).toLocaleString("en-SG", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      })
+    ].join(" ").toLowerCase();
+
+    return words.every((word) => text.includes(word));
+  });
+
+  if (matches.length === 0) {
+    container.innerHTML = `<p class="help-text">No matching records.</p>`;
+    return;
+  }
+
+  matches.forEach((expense) => {
     const date = new Date(expense.date);
     const dateText = date.toLocaleString("en-SG", {
       day: "numeric",
@@ -383,6 +450,19 @@ function renderActivity() {
       </div>
     `;
   });
+}
+
+function addSearchBox() {
+  const box = document.createElement("input");
+  box.id = "searchInput";
+  box.type = "search";
+  box.placeholder = "Search e.g. lunch, POSB, Jan";
+  box.setAttribute("aria-label", "Search records");
+  box.style.background = "white";
+  box.style.marginBottom = "16px";
+  box.addEventListener("input", renderActivity);
+
+  document.getElementById("activityList").before(box);
 }
 
 function iconForCategory(category) {
@@ -708,6 +788,7 @@ function renderAll() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  addSearchBox();
   updateTypeOptions();
   setDefaultDateTime();
   renderAll();
